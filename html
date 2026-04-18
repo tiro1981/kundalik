@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>S-Planner Pro | CRUD & History</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --bg: #030712;
+            --card: rgba(17, 24, 39, 0.8);
+            --text: #f3f4f6;
+            --accent: #10b981;
+            --danger: #ef4444;
+            --glass: rgba(255, 255, 255, 0.05);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background: var(--bg); color: var(--text); height: 100vh; display: grid; grid-template-columns: 320px 1fr; overflow: hidden; }
+
+        /* Sidebar */
+        aside { background: var(--card); backdrop-filter: blur(20px); border-right: 1px solid rgba(255, 255, 255, 0.1); padding: 40px 25px; display: flex; flex-direction: column; gap: 20px; }
+        
+        .profile-card {
+            background: #111827; border: 1px solid var(--primary); padding: 20px; border-radius: 20px; text-align: center;
+            position: relative; transition: 0.3s;
+        }
+        
+        #sync-id-display { font-size: 24px; color: var(--primary); font-weight: 800; letter-spacing: 2px; }
+        
+        .copy-btn {
+            background: var(--glass); border: none; color: var(--text); padding: 5px 10px; border-radius: 8px;
+            cursor: pointer; font-size: 12px; margin-top: 10px; transition: 0.3s;
+        }
+        .copy-btn:hover { background: var(--primary); }
+
+        /* Navigation */
+        .btn-nav {
+            background: transparent; border: 1px solid rgba(255, 255, 255, 0.1); color: #94a3b8; padding: 14px 18px;
+            border-radius: 14px; cursor: pointer; transition: 0.3s; text-align: left; font-weight: 600;
+        }
+        .btn-nav:hover, .btn-nav.active { background: var(--primary); color: white; box-shadow: 0 10px 20px rgba(99, 102, 241, 0.2); }
+
+        /* Main Content */
+        main { padding: 40px 60px; overflow-y: auto; background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.05), transparent); }
+
+        .glass-panel { background: var(--card); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 24px; padding: 30px; margin-top: 20px; }
+
+        /* Inputs */
+        .input-group { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 15px; margin-bottom: 30px; }
+        input { background: #000; border: 1px solid #334155; padding: 14px; border-radius: 12px; color: white; outline: none; }
+        input:focus { border-color: var(--primary); }
+        
+        .btn-add { background: var(--primary); color: white; border: none; padding: 0 25px; border-radius: 12px; font-weight: 800; cursor: pointer; }
+
+        /* Task Cards */
+        .task-card {
+            background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05);
+            padding: 20px; border-radius: 18px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;
+        }
+        .task-info h4 { margin-bottom: 5px; font-size: 18px; }
+        .task-info span { font-size: 13px; color: #94a3b8; background: rgba(255,255,255,0.05); padding: 4px 8px; border-radius: 6px; }
+
+        .actions { display: flex; gap: 10px; align-items: center; }
+        .btn-icon { background: none; border: none; cursor: pointer; font-size: 18px; padding: 5px; border-radius: 8px; transition: 0.2s; }
+        .edit-btn:hover { color: var(--primary); background: rgba(99,102,241,0.1); }
+        .delete-btn:hover { color: var(--danger); background: rgba(239,68,68,0.1); }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <aside>
+        <div style="font-size: 20px; font-weight: 800; color: var(--primary);">S-PLANNER PRO</div>
+        
+        <div class="profile-card">
+            <p style="font-size: 10px; color: #64748b; text-transform: uppercase;">Ulanish kodi</p>
+            <div id="sync-id-display">000000</div>
+            <button class="copy-btn" onclick="copyID()">📄 Nusxalash</button>
+        </div>
+
+        <nav style="display: flex; flex-direction: column; gap: 10px; margin-top: 20px;">
+            <button class="btn-nav active" onclick="showTab('planner')">📅 Kundalik</button>
+            <button class="btn-nav" onclick="showTab('history')">📜 Tarix (Bajarilgan)</button>
+            <button class="btn-nav" onclick="showTab('stats')">📊 Statistika</button>
+        </nav>
+    </aside>
+
+    <main>
+        <section id="planner" class="tab-content">
+            <h1>Bugungi rejalar 🎯</h1>
+            <p id="current-date" style="color: var(--primary); margin-bottom: 30px; font-weight: 600;"></p>
+
+            <div class="glass-panel">
+                <div class="input-group">
+                    <input type="text" id="task-title" placeholder="Vazifa nomi...">
+                    <input type="date" id="task-date">
+                    <input type="time" id="task-time">
+                    <button class="btn-add" id="main-btn" onclick="App.createTask()">QO'SHISH</button>
+                </div>
+                <div id="task-list"></div>
+            </div>
+        </section>
+
+        <section id="history" class="tab-content hidden">
+            <h1>Bajarilgan vazifalar ✅</h1>
+            <div class="glass-panel" id="history-list"></div>
+        </section>
+
+        <section id="stats" class="tab-content hidden">
+            <h1>Unumdorlik tahlili</h1>
+            <div class="glass-panel" style="max-width: 500px; margin: 0 auto;">
+                <canvas id="statChart"></canvas>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Bugungi sanani chiqarish
+        document.getElementById('current-date').innerText = new Date().toLocaleDateString('uz-UZ', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        document.getElementById('task-date').valueAsDate = new Date();
+
+        function copyID() {
+            const id = document.getElementById('sync-id-display').innerText;
+            navigator.clipboard.writeText(id);
+            alert("ID nusxalandi: " + id);
+        }
+
+        const App = {
+            tasks: JSON.parse(localStorage.getItem('tasks_v3')) || [],
+            editingId: null,
+
+            createTask: function() {
+                const title = document.getElementById('task-title').value;
+                const date = document.getElementById('task-date').value;
+                const time = document.getElementById('task-time').value;
+
+                if(!title || !date) return;
+
+                if(this.editingId) {
+                    this.tasks = this.tasks.map(t => t.id === this.editingId ? {...t, title, date, time} : t);
+                    this.editingId = null;
+                    document.getElementById('main-btn').innerText = "QO'SHISH";
+                } else {
+                    this.tasks.push({ id: Date.now(), title, date, time, done: false });
+                }
+
+                this.save();
+                document.getElementById('task-title').value = '';
+            },
+
+            deleteTask: function(id) {
+                if(confirm("Ushbu vazifani o'chirmoqchimisiz?")) {
+                    this.tasks = this.tasks.filter(t => t.id !== id);
+                    this.save();
+                }
+            },
+
+            editTask: function(id) {
+                const task = this.tasks.find(t => t.id === id);
+                document.getElementById('task-title').value = task.title;
+                document.getElementById('task-date').value = task.date;
+                document.getElementById('task-time').value = task.time;
+                this.editingId = id;
+                document.getElementById('main-btn').innerText = "SAQLASH";
+                window.scrollTo(0,0);
+            },
+
+            toggleDone: function(id) {
+                this.tasks = this.tasks.map(t => t.id === id ? {...t, done: !t.done} : t);
+                this.save();
+            },
+
+            save: function() {
+                localStorage.setItem('tasks_v3', JSON.stringify(this.tasks));
+                this.render();
+            },
+
+            render: function() {
+                const list = document.getElementById('task-list');
+                const history = document.getElementById('history-list');
+                list.innerHTML = '';
+                history.innerHTML = '';
+
+                this.tasks.sort((a,b) => new Date(a.date + ' ' + a.time) - new Date(b.date + ' ' + b.time)).forEach(t => {
+                    const html = `
+                        <div class="task-card">
+                            <div class="task-info">
+                                <h4>${t.title}</h4>
+                                <span>📅 ${t.date} | ⏰ ${t.time || '00:00'}</span>
+                            </div>
+                            <div class="actions">
+                                <button class="btn-icon edit-btn" onclick="App.editTask(${t.id})">✏️</button>
+                                <button class="btn-icon delete-btn" onclick="App.deleteTask(${t.id})">🗑️</button>
+                                <input type="checkbox" class="checkbox-custom" ${t.done ? 'checked' : ''} onchange="App.toggleDone(${t.id})">
+                            </div>
+                        </div>
+                    `;
+                    if(t.done) history.innerHTML += html;
+                    else list.innerHTML += html;
+                });
+            }
+        };
+
+        function showTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+            document.getElementById(tab).classList.remove('hidden');
+            document.querySelectorAll('.btn-nav').forEach(b => b.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+            if(tab === 'stats') initStatChart();
+        }
+
+        function initStatChart() {
+            const done = App.tasks.filter(t => t.done).length;
+            const total = App.tasks.length;
+            const ctx = document.getElementById('statChart').getContext('2d');
+            if(window.myChart) window.myChart.destroy();
+            window.myChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Bajarilgan', 'Kutilmoqda'],
+                    datasets: [{ data: [done, total-done], backgroundColor: ['#10b981', '#6366f1'], borderWidth: 0 }]
+                },
+                options: { plugins: { legend: { position: 'bottom', labels: { color: 'white' } } } }
+            });
+        }
+
+        // Init ID and Render
+        if(!localStorage.getItem('sync_id')) localStorage.setItem('sync_id', Math.floor(100000 + Math.random() * 900000));
+        document.getElementById('sync-id-display').innerText = localStorage.getItem('sync_id');
+        App.render();
+    </script>
+</body>
+</html>
